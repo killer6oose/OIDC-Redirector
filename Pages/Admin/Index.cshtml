@@ -1,0 +1,183 @@
+﻿@page
+@model Redirector.Pages.Admin.IndexModel
+@{
+    ViewData["Title"] = "Admin";
+    Layout = "/Pages/Shared/_Layout.cshtml";
+}
+<section>
+    <h1>Apps</h1>
+
+    <div class="grid two">
+        <div>
+            <h2>Registered Apps</h2>
+            <p class="hint">These are the apps your redirector knows about. Click one to load into the editor.</p>
+
+            <div id="apps"></div>
+        </div>
+
+        <div>
+            <h2>Add / Edit App</h2>
+            <form id="appForm" class="form">
+                <label>
+                    <span>App Key</span>
+                    <input id="appKey" name="appKey" required placeholder="e.g. cronotracker-web" />
+                </label>
+
+                <label>
+                    <span>Authority (Issuer)</span>
+                    <input id="authority" required placeholder="https://keycloak.example.com/realms/main" />
+                </label>
+
+                <label>
+                    <span>ClientId</span>
+                    <input id="clientId" required placeholder="cronotracker-web" />
+                </label>
+
+                <label>
+                    <span>ClientSecret (optional)</span>
+                    <input id="clientSecret" placeholder="(leave blank for public clients)" />
+                </label>
+
+                <label>
+                    <span>Token Endpoint</span>
+                    <input id="tokenEndpoint" required placeholder="https://.../protocol/openid-connect/token" />
+                </label>
+
+                <label>
+                    <span>JWKS URI</span>
+                    <input id="jwksUri" required placeholder="https://.../protocol/openid-connect/certs" />
+                </label>
+
+                <label>
+                    <span>Default Post-Login URL</span>
+                    <input id="postLoginUrl" required placeholder="https://app.example.com/auth/finish" />
+                </label>
+
+                <label>
+                    <span>Allowed Post-Login URLs</span>
+                    <textarea id="allowedUrls" rows="3" placeholder="One URL per line"></textarea>
+                </label>
+
+                <div class="row">
+                    <button type="button" id="saveBtn">Save / Update</button>
+                    <button type="button" id="deleteBtn" class="danger">Delete</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        // tiny helper to build an element with classes
+        const el = (tag, cls, txt) => {
+            const e = document.createElement(tag);
+            if (cls) e.className = cls;
+            if (txt) e.textContent = txt;
+            return e;
+        };
+
+        const appsDiv = document.getElementById('apps');
+        const form = {
+            appKey: document.getElementById('appKey'),
+            authority: document.getElementById('authority'),
+            clientId: document.getElementById('clientId'),
+            clientSecret: document.getElementById('clientSecret'),
+            tokenEndpoint: document.getElementById('tokenEndpoint'),
+            jwksUri: document.getElementById('jwksUri'),
+            postLoginUrl: document.getElementById('postLoginUrl'),
+            allowedUrls: document.getElementById('allowedUrls'),
+            saveBtn: document.getElementById('saveBtn'),
+            deleteBtn: document.getElementById('deleteBtn')
+        };
+
+        async function loadApps() {
+            appsDiv.innerHTML = "Loading...";
+            const r = await fetch('/api/admin/apps');
+            const data = await r.json();
+            appsDiv.innerHTML = '';
+
+            const list = el('div', 'list');
+            Object.keys(data).forEach(k => {
+                const item = el('button', 'list-item', k);
+                item.addEventListener('click', () => fillForm(k, data[k]));
+                list.appendChild(item);
+            });
+
+            if (!Object.keys(data).length) {
+                appsDiv.appendChild(el('p', 'hint', 'No apps yet. Add one on the right.'));
+            } else {
+                appsDiv.appendChild(list);
+            }
+        }
+
+        function fillForm(key, cfg) {
+            form.appKey.value = key;
+            form.authority.value = cfg.authority || '';
+            form.clientId.value = cfg.clientId || '';
+            form.clientSecret.value = cfg.clientSecret || '';
+            form.tokenEndpoint.value = cfg.tokenEndpoint || '';
+            form.jwksUri.value = cfg.jwksUri || '';
+            form.postLoginUrl.value = cfg.postLoginUrl || '';
+            form.allowedUrls.value = (cfg.allowedPostLoginUrls || []).join('\n');
+        }
+
+        async function saveApp() {
+            const key = form.appKey.value.trim();
+            if (!key) { alert('App Key is required'); return; }
+
+            const body = {
+                authority: form.authority.value.trim(),
+                clientId: form.clientId.value.trim(),
+                clientSecret: form.clientSecret.value.trim() || null,
+                tokenEndpoint: form.tokenEndpoint.value.trim(),
+                jwksUri: form.jwksUri.value.trim(),
+                postLoginUrl: form.postLoginUrl.value.trim(),
+                allowedPostLoginUrls: form.allowedUrls.value
+                    .split('\n')
+                    .map(s => s.trim())
+                    .filter(Boolean)
+            };
+
+            const r = await fetch(`/api/admin/apps/${encodeURIComponent(key)}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+
+            if (r.ok) {
+                await loadApps();
+                alert('Saved.');
+            } else {
+                alert('Save failed.');
+            }
+        }
+
+        async function deleteApp() {
+            const key = form.appKey.value.trim();
+            if (!key) { alert('Enter an App Key to delete'); return; }
+            if (!confirm(`Delete app "${key}"?`)) return;
+
+            const r = await fetch(`/api/admin/apps/${encodeURIComponent(key)}`, { method: 'DELETE' });
+            if (r.ok) {
+                await loadApps();
+                form.appKey.value = '';
+                form.authority.value = '';
+                form.clientId.value = '';
+                form.clientSecret.value = '';
+                form.tokenEndpoint.value = '';
+                form.jwksUri.value = '';
+                form.postLoginUrl.value = '';
+                form.allowedUrls.value = '';
+                alert('Deleted.');
+            } else {
+                alert('Delete failed (maybe it didn’t exist).');
+            }
+        }
+
+        form.saveBtn.addEventListener('click', saveApp);
+        form.deleteBtn.addEventListener('click', deleteApp);
+
+        loadApps();
+    </script>
+}

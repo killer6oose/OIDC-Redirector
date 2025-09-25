@@ -1,0 +1,19 @@
+﻿@page
+@{
+    Layout = "/Pages/Shared/_Layout.cshtml";
+    ViewData["Title"] = "Home";
+}
+<section>
+    <h1>OIDC Redirector</h1>
+    <p class="muted">
+        This service centralizes OIDC callbacks. Configure apps under <a href="/Admin">Admin</a>, then point your IdP’s redirect URI to:
+    </p>
+    <pre><code>https://YOUR-REDIRECTOR/callback/{appKey}</code></pre>
+
+    <h3>Endpoints</h3>
+    <ul>
+        <li><code>GET /auth/{appKey}/start</code> — kicks off the login at the IdP.</li>
+        <li><code>GET /callback/{appKey}</code> — shared callback registered in the IdP.</li>
+        <li><code>POST /auth/exchange</code> — exchange a one-time ticket for tokens.</li>
+    </ul>
+</section>
